@@ -45,7 +45,14 @@ npm run dev
 
 Verwaltung: http://localhost:5173/admin/ · Zustellung: http://localhost:5173/zustellung/
 
-## 3. Regeln und Hosting veröffentlichen
+## 3a. Veröffentlichen über GitHub Pages (ohne Terminal)
+
+1. GitHub → Repository → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Ein Push auf `main` startet den Build automatisch (Reiter **Actions**). Danach erreichbar unter `https://leon0307-lab.github.io/Postdienst/admin/` und `…/zustellung/`.
+3. Firebase Console → **Authentication → Einstellungen → Autorisierte Domains → Domain hinzufügen:** `leon0307-lab.github.io`.
+4. Firebase Console → **Firestore → Regeln:** Inhalt von `firestore.rules` einfügen und **Veröffentlichen**.
+
+## 3b. Alternativ: Hosting über Firebase CLI
 
 ```bash
 npm install -g firebase-tools

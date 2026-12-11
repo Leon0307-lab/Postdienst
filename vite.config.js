@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 
 // Drei Einstiegsseiten: Startseite, Verwaltungsportal, Zustellportal
 export default defineConfig({
+  // Für GitHub Pages wird VITE_BASE=/Postdienst/ gesetzt, für Firebase Hosting gilt '/'
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   build: {
     rollupOptions: {

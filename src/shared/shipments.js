@@ -73,7 +73,7 @@ export const blobToDataUrl = (blob) =>
   });
 
 // ---- Logo: festes Standard-Logo aus dem Projekt (public/logo.png), kein Storage nötig ----
-export const DEFAULT_LOGO = '/logo.png';
+export const DEFAULT_LOGO = `${import.meta.env.BASE_URL}logo.png`;
 export async function loadLogoDataUrl() {
   try {
     return await blobToDataUrl(await (await fetch(DEFAULT_LOGO)).blob());
