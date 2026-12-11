@@ -1,0 +1,16 @@
+body { -webkit-tap-highlight-color: transparent; }
+.phone { max-width: 520px; margin: 0 auto; padding: 0 14px 40px; }
+.top { background: var(--navy); color: #fff; margin: 0 -14px 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.top b { font-size: 18px; } .top button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; }
+.top img { max-height: 28px; background: #fff; border-radius: 6px; padding: 2px; margin-right: 8px; vertical-align: middle; }
+.ph-card { margin-bottom: 14px; }
+.big-nr { font-size: 26px; font-weight: 800; color: var(--navy-d); letter-spacing: .02em; word-break: break-all; }
+.recipient { font-size: 20px; line-height: 1.35; }
+.sigbox { position: relative; height: 280px; border: 2px dashed #9db8e0; border-radius: 16px; background: #fff; overflow: hidden; touch-action: none; }
+.sigbox .wm { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: 80% auto; opacity: .08; pointer-events: none; }
+.sigbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.sigbox .hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: #b3bccb; pointer-events: none; font-size: 13px; }
+.btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.bad { background: #fff; color: var(--bad); border-color: var(--bad); }
+input.huge { font-size: 20px; padding: 14px; }
+.scan video { width: 100%; border-radius: 14px; background: #000; }

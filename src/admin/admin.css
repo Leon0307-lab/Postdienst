@@ -1,0 +1,32 @@
+.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.side { background: var(--navy-d); color: #cfd9e8; padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+.side .brand { color: #fff; font-size: 20px; font-weight: 800; padding: 0 10px 18px; display: flex; align-items: center; gap: 10px; }
+.side .brand img { max-height: 30px; max-width: 70px; background: #fff; border-radius: 6px; padding: 2px; }
+.side button { background: none; border: 0; color: inherit; text-align: left; padding: 11px 12px; border-radius: 10px; font: inherit; cursor: pointer; }
+.side button:hover { background: rgba(255,255,255,.08); }
+.side button.on { background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
+.side .spacer { flex: 1; }
+.side .who { font-size: 12px; padding: 0 12px 8px; opacity: .7; word-break: break-all; }
+.main { padding: 28px 32px; max-width: 1200px; width: 100%; }
+.grid { display: grid; gap: 16px; }
+.stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 20px; }
+.stat b { display: block; font-size: 28px; color: var(--navy); }
+.two { grid-template-columns: 1fr 1fr; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 11px 10px; border-bottom: 1px solid var(--line); }
+tr.click { cursor: pointer; } tr.click:hover td { background: #f6f8fb; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.items td { padding: 4px; } .items input { padding: 7px 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+.seg button.on { background: var(--navy); color: #fff; }
+.codes { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.codes img { background: #fff; border: 1px solid var(--line); padding: 6px; border-radius: 8px; }
+.hist li { margin-bottom: 6px; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .side .brand, .side .who { width: 100%; }
+  .main { padding: 16px; } .two { grid-template-columns: 1fr; }
+}

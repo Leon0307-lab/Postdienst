@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function role() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+    function isCourier() { return signedIn() && role() == 'zusteller'; }
+
+    // Logo: beide lesen, nur Verwaltung schreibt (max. 2 MB, nur Bilder)
+    match /branding/{file} {
+      allow read: if isAdmin() || isCourier();
+      allow write: if isAdmin() && request.resource.size < 2 * 1024 * 1024
+                      && request.resource.contentType.matches('image/.*');
+    }
+
+    // Etiketten und Packlisten: nur Verwaltung
+    match /documents/{shipmentId}/{file} {
+      allow read: if isAdmin() || isCourier();
+      allow write: if isAdmin() && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Unterschriften und Zustellnachweise: Zusteller schreibt einmalig, kein Überschreiben
+    match /proofs/{shipmentId}/{file} {
+      allow read: if isAdmin() || isCourier();
+      allow create: if (isCourier() || isAdmin()) && request.resource.size < 10 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+  }
+}

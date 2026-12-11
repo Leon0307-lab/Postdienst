@@ -1,0 +1,29 @@
+:root {
+  --navy: #1e3a5f; --navy-d: #142a47; --bg: #f3f5f9; --card: #fff; --line: #e1e6ee;
+  --text: #1b2433; --muted: #6b778c; --ok: #1f9d55; --warn: #d9822b; --bad: #d64545;
+  --radius: 14px; --shadow: 0 2px 10px rgba(20, 42, 71, .08);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
+h1, h2, h3 { margin: 0 0 .5em; color: var(--navy-d); }
+.muted { color: var(--muted); }
+.card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .03em; }
+input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #9db8e0; border-color: var(--navy); }
+.btn { border: 1px solid var(--line); background: #fff; color: var(--navy-d); padding: 10px 16px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn:hover { background: #f0f3f8; }
+.btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+.btn.primary:hover { background: var(--navy-d); }
+.btn.danger { color: var(--bad); }
+.btn.big { padding: 16px 20px; font-size: 17px; width: 100%; margin-top: 12px; border-radius: 14px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.alert { background: #fdeaea; color: #9b2c2c; padding: 10px 12px; border-radius: 10px; margin: 12px 0; }
+.info { background: #e8f0fb; color: var(--navy-d); padding: 10px 12px; border-radius: 10px; margin: 12px 0; }
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login { width: 100%; max-width: 380px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #e8edf5; color: var(--navy); }
+.badge.Zugestellt { background: #dff5e8; color: var(--ok); }
+.badge.Unterwegs { background: #fdf0e0; color: var(--warn); }
+.badge.Storniert, .badge.fehlgeschlagen { background: #fdeaea; color: var(--bad); }
+.offline { background: var(--warn); color: #fff; text-align: center; padding: 6px; font-weight: 600; font-size: 13px; }
