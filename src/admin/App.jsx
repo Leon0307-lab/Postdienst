@@ -3,7 +3,7 @@ import { doc, setDoc, updateDoc } from 'firebase/firestore';
 import { db, configMissing } from '../shared/firebase.js';
 import { LoginForm, logout, useAuth } from '../shared/auth.jsx';
 import {
-  STATUSES, createShipment, downloadUrl, fmtDate, loadLogoDataUrl, setStatus,
+  DEFAULT_LOGO, STATUSES, createShipment, downloadUrl, fmtDate, loadLogoDataUrl, setStatus,
   uploadBlob, watchBranding, watchShipment, watchShipments,
 } from '../shared/shipments.js';
 import { labelPdf, packlistPdf, pdfBlob, saveBlob } from '../shared/pdf.js';
@@ -28,7 +28,7 @@ export default function App() {
   const [openId, setOpenId] = useState(null);
   const [shipments, setShipments] = useState([]);
   const [branding, setBranding] = useState({});
-  const [logoUrl, setLogoUrl] = useState(null);
+  const [logoUrl, setLogoUrl] = useState(DEFAULT_LOGO);
   const [error, setError] = useState('');
 
   const isAdmin = auth.role === 'admin';
@@ -39,8 +39,8 @@ export default function App() {
     return () => { u1(); u2(); };
   }, [isAdmin]);
   useEffect(() => {
-    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(null));
-    else setLogoUrl(null);
+    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(DEFAULT_LOGO));
+    else setLogoUrl(DEFAULT_LOGO);
   }, [branding.logoPath]);
 
   if (configMissing) return <div className="login-wrap"><div className="card alert">Firebase-Konfiguration fehlt. Bitte .env anlegen (siehe README).</div></div>;
@@ -389,9 +389,9 @@ function Settings({ branding, actor, logoUrl }) {
     <>
       <h1>Einstellungen</h1>
       <div className="card" style={{ maxWidth: 560 }}>
-        <h3>Firmenlogo</h3>
+        <h3>Firmenlogo</h3><p className="muted">Aktuell wird das Standard-Logo (AVDIJA IT &amp; Digitalservice) verwendet, bis du hier ein eigenes hochl&auml;dst.</p>
         <p className="muted">Wird als Wasserzeichen im Zustellportal sowie in Etiketten, Packlisten und Zustellnachweisen verwendet. Empfohlen: PNG mit transparentem Hintergrund.</p>
-        {logoUrl ? <img src={logoUrl} alt="Logo" style={{ maxHeight: 90, maxWidth: '100%', margin: '8px 0' }} /> : <p>Noch kein Logo hochgeladen.</p>}
+        {logoUrl ? <img src={logoUrl} alt="Logo" style={{ maxHeight: 90, maxWidth: '100%', margin: '8px 0' }} /> : <p>Standard-Logo aktiv.</p>}
         <input type="file" accept="image/*" disabled={busy} onChange={(e) => upload(e.target.files[0])} />
         {msg && <div className="info">{msg}</div>}
       </div>

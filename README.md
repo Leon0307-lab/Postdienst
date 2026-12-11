@@ -59,7 +59,7 @@ Danach erreichbar unter `https://<projekt-id>.web.app/admin/` und `/zustellung/`
 
 ## 4. Erste Schritte nach dem Start
 
-1. Als Verwalter im Verwaltungsportal anmelden → **Einstellungen** → Firmenlogo hochladen (PNG, transparent empfohlen, max. 2 MB). Es erscheint automatisch als Wasserzeichen (ca. 8 % Deckkraft) im Zustellportal und in allen neuen PDFs.
+1. Das Logo „AVDIJA IT & Digitalservice“ ist als Standard hinterlegt (`public/logo.png`) und wird im Zustellportal (ca. 8 % Deckkraft) und in allen PDFs verwendet. Optional: Verwaltungsportal → **Einstellungen** → eigenes Logo hochladen (überschreibt das Standard-Logo).
 2. **Neue Sendung** anlegen. Pakete verlangen zuerst Inhalt, Gewicht und Maße; danach werden Etikett und Packliste als getrennte PDFs erzeugt und in Storage abgelegt.
 3. Status auf **Versandbereit** setzen. Erst dann kann der Zusteller die Sendung bearbeiten.
 4. Auf dem Diensthandy `/zustellung/` öffnen → Nummer eingeben oder QR scannen → Name erfassen → unterschreiben → **Zustellung abschließen**.

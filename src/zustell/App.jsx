@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { configMissing } from '../shared/firebase.js';
 import { LoginForm, logout, useAuth } from '../shared/auth.jsx';
 import {
-  downloadUrl, findByNumber, fmtDate, loadLogoDataUrl, setStatus, uploadBlob, watchBranding,
+  DEFAULT_LOGO, downloadUrl, findByNumber, fmtDate, loadLogoDataUrl, setStatus, uploadBlob, watchBranding,
 } from '../shared/shipments.js';
 import { proofPdf, pdfBlob } from '../shared/pdf.js';
 
 export default function App() {
   const auth = useAuth();
   const [branding, setBranding] = useState({});
-  const [logoUrl, setLogoUrl] = useState(null);
+  const [logoUrl, setLogoUrl] = useState(DEFAULT_LOGO);
   const allowed = auth.role === 'zusteller' || auth.role === 'admin';
 
   useEffect(() => (allowed ? watchBranding(setBranding) : undefined), [allowed]);
   useEffect(() => {
-    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(null));
+    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(DEFAULT_LOGO));
+    else setLogoUrl(DEFAULT_LOGO);
   }, [branding.logoPath]);
 
   if (configMissing) return <div className="login-wrap"><div className="card alert">Firebase-Konfiguration fehlt (.env).</div></div>;

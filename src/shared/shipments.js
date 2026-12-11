@@ -86,10 +86,14 @@ export const blobToDataUrl = (blob) =>
 export function watchBranding(cb) {
   return onSnapshot(doc(db, 'settings', 'branding'), (d) => cb(d.exists() ? d.data() : {}), () => cb({}));
 }
+// Standard-Logo liegt unter /logo.png; ein im Verwaltungsportal hochgeladenes Logo hat Vorrang
+export const DEFAULT_LOGO = '/logo.png';
 export async function loadLogoDataUrl(logoPath) {
-  if (!logoPath) return null;
   try {
-    return await blobToDataUrl(await fetchBlob(logoPath));
+    if (logoPath) return await blobToDataUrl(await fetchBlob(logoPath));
+  } catch { /* Fallback auf Standard-Logo */ }
+  try {
+    return await blobToDataUrl(await (await fetch(DEFAULT_LOGO)).blob());
   } catch {
     return null;
   }
