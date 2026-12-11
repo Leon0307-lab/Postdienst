@@ -2,8 +2,7 @@ import {
   collection, doc, getDocs, limit, onSnapshot, orderBy, query, runTransaction,
   serverTimestamp, Timestamp, updateDoc, where,
 } from 'firebase/firestore';
-import { getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, storage } from './firebase.js';
+import { db } from './firebase.js';
 
 export const STATUSES = [
   'Erstellt', 'In Bearbeitung', 'Versandbereit', 'Unterwegs',
@@ -65,15 +64,6 @@ export async function setStatus(shipment, status, actor, note = '', extra = {}) 
   await updateDoc(doc(db, 'shipments', shipment.id), { status, history, updatedAt: serverTimestamp(), ...extra });
 }
 
-// ---- Storage-Hilfen ----
-export async function uploadBlob(path, blob, contentType) {
-  const r = ref(storage, path);
-  await uploadBytes(r, blob, { contentType });
-  return path;
-}
-export const downloadUrl = (path) => getDownloadURL(ref(storage, path));
-export const fetchBlob = (path) => getBlob(ref(storage, path));
-
 export const blobToDataUrl = (blob) =>
   new Promise((res, rej) => {
     const fr = new FileReader();
@@ -82,16 +72,9 @@ export const blobToDataUrl = (blob) =>
     fr.readAsDataURL(blob);
   });
 
-// ---- Logo (settings/branding.logoPath) ----
-export function watchBranding(cb) {
-  return onSnapshot(doc(db, 'settings', 'branding'), (d) => cb(d.exists() ? d.data() : {}), () => cb({}));
-}
-// Standard-Logo liegt unter /logo.png; ein im Verwaltungsportal hochgeladenes Logo hat Vorrang
+// ---- Logo: festes Standard-Logo aus dem Projekt (public/logo.png), kein Storage nötig ----
 export const DEFAULT_LOGO = '/logo.png';
-export async function loadLogoDataUrl(logoPath) {
-  try {
-    if (logoPath) return await blobToDataUrl(await fetchBlob(logoPath));
-  } catch { /* Fallback auf Standard-Logo */ }
+export async function loadLogoDataUrl() {
   try {
     return await blobToDataUrl(await (await fetch(DEFAULT_LOGO)).blob());
   } catch {

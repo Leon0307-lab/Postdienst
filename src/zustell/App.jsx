@@ -1,22 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { configMissing } from '../shared/firebase.js';
 import { LoginForm, logout, useAuth } from '../shared/auth.jsx';
-import {
-  DEFAULT_LOGO, downloadUrl, findByNumber, fmtDate, loadLogoDataUrl, setStatus, uploadBlob, watchBranding,
-} from '../shared/shipments.js';
-import { proofPdf, pdfBlob } from '../shared/pdf.js';
+import { DEFAULT_LOGO, findByNumber, loadLogoDataUrl, setStatus } from '../shared/shipments.js';
 
 export default function App() {
   const auth = useAuth();
-  const [branding, setBranding] = useState({});
-  const [logoUrl, setLogoUrl] = useState(DEFAULT_LOGO);
+  const logoUrl = DEFAULT_LOGO;
   const allowed = auth.role === 'zusteller' || auth.role === 'admin';
-
-  useEffect(() => (allowed ? watchBranding(setBranding) : undefined), [allowed]);
-  useEffect(() => {
-    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(DEFAULT_LOGO));
-    else setLogoUrl(DEFAULT_LOGO);
-  }, [branding.logoPath]);
 
   if (configMissing) return <div className="login-wrap"><div className="card alert">Firebase-Konfiguration fehlt (.env).</div></div>;
   if (auth.loading) return <div className="login-wrap">Lade…</div>;
@@ -32,12 +22,12 @@ export default function App() {
   return (
     <div className="phone">
       <div className="top"><span>{logoUrl && <img src={logoUrl} alt="" />}<b>Zustellung</b></span><button onClick={logout}>Abmelden</button></div>
-      <Flow actor={actor} branding={branding} logoUrl={logoUrl} />
+      <Flow actor={actor} logoUrl={logoUrl} />
     </div>
   );
 }
 
-function Flow({ actor, branding, logoUrl }) {
+function Flow({ actor, logoUrl }) {
   const [shipment, setShipment] = useState(null);
   const [mode, setMode] = useState('find'); // find | sign | done
   const [receipt, setReceipt] = useState(null);
@@ -46,7 +36,7 @@ function Flow({ actor, branding, logoUrl }) {
   if (mode === 'done') return <Done receipt={receipt} onNext={reset} />;
   if (!shipment) return <Find onFound={(s) => { setShipment(s); setMode('info'); }} />;
   if (mode === 'sign')
-    return <Sign s={shipment} actor={actor} branding={branding} logoUrl={logoUrl} onBack={() => setMode('info')} onDone={(r) => { setReceipt(r); setMode('done'); }} />;
+    return <Sign s={shipment} actor={actor} logoUrl={logoUrl} onBack={() => setMode('info')} onDone={(r) => { setReceipt(r); setMode('done'); }} />;
   return <Info s={shipment} actor={actor} onBack={reset} onSign={() => setMode('sign')} onUpdate={setShipment} />;
 }
 
@@ -186,12 +176,18 @@ function SignaturePad({ padRef, onChange }) {
   padRef.current = {
     clear: () => { const c = canvas.current; c.getContext('2d').clearRect(0, 0, c.width, c.height); onChange(false); },
     // Transparentes PNG: der Canvas wird nie mit Hintergrund gefüllt
-    png: () => canvas.current.toDataURL('image/png'),
+    png: () => {
+      const c = canvas.current, w = Math.min(600, c.width), h = Math.round((c.height * w) / c.width);
+      const t = document.createElement('canvas');
+      t.width = w; t.height = h;
+      t.getContext('2d').drawImage(c, 0, 0, w, h);
+      return t.toDataURL('image/png');
+    },
   };
   return <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />;
 }
 
-function Sign({ s, actor, branding, logoUrl, onBack, onDone }) {
+function Sign({ s, actor, logoUrl, onBack, onDone }) {
   const pad = useRef();
   const [name, setName] = useState('');
   const [signed, setSigned] = useState(false);
@@ -202,18 +198,15 @@ function Sign({ s, actor, branding, logoUrl, onBack, onDone }) {
     setErr('');
     if (!name.trim()) return setErr('Bitte den Namen der empfangenden Person eingeben.');
     if (!signed) return setErr('Bitte unterschreiben lassen.');
-    if (!navigator.onLine) return setErr('Keine Internetverbindung. Die Zustellung kann erst mit Verbindung abgeschlossen werden – Unterschrift bleibt hier erhalten.');
+    if (!navigator.onLine) return setErr('Keine Internetverbindung. Die Zustellung kann erst mit Verbindung abgeschlossen werden – die Unterschrift bleibt hier erhalten.');
     setBusy(true);
     try {
       const png = pad.current.png();
       const now = new Date();
       const delivery = { receiverName: name.trim(), courier: actor.name, courierUid: actor.uid, atLabel: now.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) };
-      const logo = await loadLogoDataUrl(branding.logoPath);
-      const pdf = pdfBlob(await proofPdf(s, delivery, png, logo));
-      const sigBlob = await (await fetch(png)).blob();
-      const signaturePath = await uploadBlob(`proofs/${s.id}/unterschrift.png`, sigBlob, 'image/png');
-      const proofPdfPath = await uploadBlob(`proofs/${s.id}/zustellnachweis.pdf`, pdf, 'application/pdf');
-      await setStatus(s, 'Zugestellt', actor, `Empfangen von ${delivery.receiverName}`, { delivery: { ...delivery, at: now }, signaturePath, proofPdfPath });
+      if (png.length > 700000) throw new Error('Unterschrift zu groß, bitte neu und kleiner unterschreiben.');
+      // Unterschrift (transparentes PNG) wird direkt in der Sendung gespeichert
+      await setStatus(s, 'Zugestellt', actor, `Empfangen von ${delivery.receiverName}`, { delivery: { ...delivery, at: now }, signaturePng: png });
       onDone({ number: s.number, name: delivery.receiverName, at: delivery.atLabel });
     } catch (e) {
       setErr('Abschluss fehlgeschlagen: ' + (e.code || e.message));
@@ -251,7 +244,7 @@ function Done({ receipt, onNext }) {
       <h2>Erfolgreich zugestellt</h2>
       <div className="big-nr">{receipt.number}</div>
       <p>Empfangen von <b>{receipt.name}</b><br />{receipt.at}</p>
-      <p className="muted">Der Zustellnachweis wurde als PDF gespeichert.</p>
+      <p className="muted">Unterschrift gespeichert. Der Zustellnachweis (PDF) ist in der Verwaltung abrufbar.</p>
       <button className="btn primary big" onClick={onNext}>Nächste Sendung</button>
     </div>
   );

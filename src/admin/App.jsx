@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
-import { db, configMissing } from '../shared/firebase.js';
+import { configMissing } from '../shared/firebase.js';
 import { LoginForm, logout, useAuth } from '../shared/auth.jsx';
 import {
-  DEFAULT_LOGO, STATUSES, createShipment, downloadUrl, fmtDate, loadLogoDataUrl, setStatus,
-  uploadBlob, watchBranding, watchShipment, watchShipments,
+  DEFAULT_LOGO, STATUSES, createShipment, fmtDate, loadLogoDataUrl, setStatus,
+  watchShipment, watchShipments,
 } from '../shared/shipments.js';
-import { labelPdf, packlistPdf, pdfBlob, saveBlob } from '../shared/pdf.js';
+import { labelPdf, packlistPdf, proofPdf, pdfBlob, saveBlob } from '../shared/pdf.js';
 import { barcodeDataUrl, qrDataUrl } from '../shared/codes.js';
 
 const emptyAddr = { name: '', company: '', street: '', zip: '', city: '', country: 'Deutschland' };
@@ -27,22 +26,14 @@ export default function App() {
   const [page, setPage] = useState('dashboard');
   const [openId, setOpenId] = useState(null);
   const [shipments, setShipments] = useState([]);
-  const [branding, setBranding] = useState({});
-  const [logoUrl, setLogoUrl] = useState(DEFAULT_LOGO);
   const [error, setError] = useState('');
 
   const isAdmin = auth.role === 'admin';
   useEffect(() => {
     if (!isAdmin) return;
     const u1 = watchShipments(setShipments, (e) => setError('Sendungen konnten nicht geladen werden: ' + e.code));
-    const u2 = watchBranding(setBranding);
-    return () => { u1(); u2(); };
+    return () => u1();
   }, [isAdmin]);
-  useEffect(() => {
-    if (branding.logoPath) downloadUrl(branding.logoPath).then(setLogoUrl).catch(() => setLogoUrl(DEFAULT_LOGO));
-    else setLogoUrl(DEFAULT_LOGO);
-  }, [branding.logoPath]);
-
   if (configMissing) return <div className="login-wrap"><div className="card alert">Firebase-Konfiguration fehlt. Bitte .env anlegen (siehe README).</div></div>;
   if (auth.loading) return <div className="login-wrap">Lade…</div>;
   if (!auth.user) return <LoginForm title="Postdienst" subtitle="Verwaltungsportal – bitte anmelden" />;
@@ -57,14 +48,14 @@ export default function App() {
 
   const actor = { uid: auth.user.uid, name: auth.name };
   const go = (p) => { setPage(p); setOpenId(null); };
-  const nav = [['dashboard', 'Dashboard'], ['new', 'Neue Sendung'], ['list', 'Alle Sendungen'], ['settings', 'Einstellungen']];
+  const nav = [['dashboard', 'Dashboard'], ['new', 'Neue Sendung'], ['list', 'Alle Sendungen']];
 
   return (
     <>
       {!online && <div className="offline">Keine Internetverbindung – Änderungen werden nach dem Verbinden synchronisiert.</div>}
       <div className="shell">
         <aside className="side">
-          <div className="brand">{logoUrl && <img src={logoUrl} alt="" />}Postdienst</div>
+          <div className="brand"><img src={DEFAULT_LOGO} alt="" />Postdienst</div>
           {nav.map(([k, l]) => <button key={k} className={page === k && !openId ? 'on' : ''} onClick={() => go(k)}>{l}</button>)}
           <div className="spacer" />
           <div className="who">{auth.name}</div>
@@ -73,15 +64,13 @@ export default function App() {
         <main className="main">
           {error && <div className="alert">{error}</div>}
           {openId ? (
-            <Details id={openId} actor={actor} branding={branding} onBack={() => setOpenId(null)} />
+            <Details id={openId} actor={actor} onBack={() => setOpenId(null)} />
           ) : page === 'dashboard' ? (
             <Dashboard shipments={shipments} open={setOpenId} />
           ) : page === 'new' ? (
-            <NewShipment actor={actor} branding={branding} done={(id) => { setPage('list'); setOpenId(id); }} />
-          ) : page === 'list' ? (
-            <List shipments={shipments} open={setOpenId} />
+            <NewShipment actor={actor} done={(id) => { setPage('list'); setOpenId(id); }} />
           ) : (
-            <Settings branding={branding} actor={actor} logoUrl={logoUrl} />
+            <List shipments={shipments} open={setOpenId} />
           )}
         </main>
       </div>
@@ -175,7 +164,7 @@ function AddrForm({ title, v, set }) {
 
 const addrOk = (a) => a.name?.trim() && a.street?.trim() && a.zip?.trim() && a.city?.trim();
 
-function NewShipment({ actor, branding, done }) {
+function NewShipment({ actor, done }) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem('pd_sender')) || emptyAddr; } catch { return emptyAddr; } })();
   const [type, setType] = useState('brief');
   const [sender, setSender] = useState(saved);
@@ -207,18 +196,10 @@ function NewShipment({ actor, branding, done }) {
     setBusy(true);
     try {
       localStorage.setItem('pd_sender', JSON.stringify(sender));
-      const { id, number } = await createShipment(data, actor);
-      // Dokumente erzeugen und archivieren (Etikett, bei Paketen zusätzlich Packliste)
-      const full = { ...data, number };
-      const logo = await loadLogoDataUrl(branding.logoPath);
-      const patch = {};
-      patch.labelPath = await uploadBlob(`documents/${id}/etikett.pdf`, pdfBlob(await labelPdf(full, logo)), 'application/pdf');
-      if (type === 'paket')
-        patch.packlistPath = await uploadBlob(`documents/${id}/packliste.pdf`, pdfBlob(await packlistPdf(full, logo)), 'application/pdf');
-      await updateDoc(doc(db, 'shipments', id), patch);
+      const { id } = await createShipment(data, actor);
       done(id);
     } catch (ex) {
-      setErr(navigator.onLine ? 'Speichern fehlgeschlagen: ' + (ex.code || ex.message) : 'Keine Internetverbindung. Sendungsnummer und Dokumente brauchen eine Verbindung.');
+      setErr(navigator.onLine ? 'Speichern fehlgeschlagen: ' + (ex.code || ex.message) : 'Keine Internetverbindung. Die Sendungsnummer braucht eine Verbindung.');
     }
     setBusy(false);
   };
@@ -267,13 +248,13 @@ function NewShipment({ actor, branding, done }) {
       )}
       {err && <div className="alert">{err}</div>}
       <button className="btn primary" style={{ marginTop: 16 }} disabled={busy}>
-        {busy ? 'Wird erstellt…' : type === 'paket' ? 'Paket anlegen, Etikett und Packliste erzeugen' : 'Brief anlegen und Etikett erzeugen'}
+        {busy ? 'Wird erstellt…' : type === 'paket' ? 'Paket anlegen' : 'Brief anlegen'}
       </button>
     </form>
   );
 }
 
-function Details({ id, actor, branding, onBack }) {
+function Details({ id, actor, onBack }) {
   const [s, setS] = useState(undefined);
   const [codes, setCodes] = useState({});
   const [status, setSt] = useState('');
@@ -292,10 +273,10 @@ function Details({ id, actor, branding, onBack }) {
   const download = async (kind) => {
     setBusy(true); setErr('');
     try {
-      const logo = await loadLogoDataUrl(branding.logoPath);
+      const logo = await loadLogoDataUrl();
       if (kind === 'label') saveBlob(pdfBlob(await labelPdf(s, logo)), `Etikett-${s.number}.pdf`);
       if (kind === 'pack') saveBlob(pdfBlob(await packlistPdf(s, logo)), `Packliste-${s.number}.pdf`);
-      if (kind === 'proof') window.open(await downloadUrl(s.proofPdfPath), '_blank');
+      if (kind === 'proof') saveBlob(pdfBlob(await proofPdf(s, s.delivery, s.signaturePng, logo)), `Zustellnachweis-${s.number}.pdf`);
     } catch (e) { setErr('Dokument konnte nicht erzeugt werden: ' + (e.code || e.message)); }
     setBusy(false);
   };
@@ -329,7 +310,7 @@ function Details({ id, actor, branding, onBack }) {
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn" disabled={busy} onClick={() => download('label')}>Etikett (PDF)</button>
           {s.type === 'paket' && <button className="btn" disabled={busy} onClick={() => download('pack')}>Packliste (PDF)</button>}
-          {s.proofPdfPath && <button className="btn primary" disabled={busy} onClick={() => download('proof')}>Zustellnachweis (PDF)</button>}
+          {s.signaturePng && s.delivery && <button className="btn primary" disabled={busy} onClick={() => download('proof')}>Zustellnachweis (PDF)</button>}
         </div>
       </div>
       {s.type === 'paket' && (
@@ -365,35 +346,6 @@ function Details({ id, actor, branding, onBack }) {
             <li key={i}><span className={`badge ${h.status}`}>{h.status}</span> {fmtDate(h.at)} · {h.by}{h.note ? ` – ${h.note}` : ''}</li>
           ))}
         </ul>
-      </div>
-    </>
-  );
-}
-
-function Settings({ branding, actor, logoUrl }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  const upload = async (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) return setMsg('Nur Bilddateien bis 2 MB (PNG empfohlen).');
-    setBusy(true); setMsg('');
-    try {
-      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const path = await uploadBlob(`branding/logo-${Date.now()}.${ext}`, file, file.type);
-      await setDoc(doc(db, 'settings', 'branding'), { logoPath: path, updatedBy: actor.name }, { merge: true });
-      setMsg('Logo gespeichert. Es wird im Zustellportal und in allen neuen PDFs verwendet.');
-    } catch (e) { setMsg('Upload fehlgeschlagen: ' + (e.code || e.message)); }
-    setBusy(false);
-  };
-  return (
-    <>
-      <h1>Einstellungen</h1>
-      <div className="card" style={{ maxWidth: 560 }}>
-        <h3>Firmenlogo</h3><p className="muted">Aktuell wird das Standard-Logo (AVDIJA IT &amp; Digitalservice) verwendet, bis du hier ein eigenes hochl&auml;dst.</p>
-        <p className="muted">Wird als Wasserzeichen im Zustellportal sowie in Etiketten, Packlisten und Zustellnachweisen verwendet. Empfohlen: PNG mit transparentem Hintergrund.</p>
-        {logoUrl ? <img src={logoUrl} alt="Logo" style={{ maxHeight: 90, maxWidth: '100%', margin: '8px 0' }} /> : <p>Standard-Logo aktiv.</p>}
-        <input type="file" accept="image/*" disabled={busy} onChange={(e) => upload(e.target.files[0])} />
-        {msg && <div className="info">{msg}</div>}
       </div>
     </>
   );

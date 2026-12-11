@@ -15,7 +15,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Einstellungen (Logo-Pfad/URL): beide Rollen lesen, nur Verwaltung schreibt
+    // Einstellungen (Sendungsnummern-Zähler): beide Rollen lesen, nur Verwaltung schreibt
     match /settings/{doc} {
       allow read: if isAdmin() || isCourier();
       allow write: if isAdmin();
@@ -29,7 +29,7 @@ service cloud.firestore {
             && resource.data.status in ['Versandbereit', 'Unterwegs', 'Zustellung fehlgeschlagen']
             && request.resource.data.status in ['Unterwegs', 'Zugestellt', 'Zustellung fehlgeschlagen']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-                 ['status', 'updatedAt', 'history', 'delivery', 'proofPdfPath', 'signaturePath']));
+                 ['status', 'updatedAt', 'history', 'delivery', 'signaturePng']));
     }
   }
 }
