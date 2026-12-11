@@ -14,6 +14,8 @@ Firebase-Dienste: Authentication (E-Mail/Passwort), Firestore, Storage, Hosting.
 - **VDA-994:** Die Packliste enthält alle geforderten Angaben (Artikel, Menge, Beschreibung, Gewicht, Maße, Absender, Empfänger). Ob das Layout dem tatsächlichen VDA-Standard entspricht, wurde **nicht geprüft**; die Vorlage wurde nicht vorgelegt und es wird keine Konformität behauptet. Das Layout steht in `src/shared/pdf.js` (`packlistPdf`) und lässt sich dort an die Original-Vorlage anpassen.
 - Der Code wurde nur syntaktisch geprüft, aber noch **nicht** mit `npm run build` und echtem Firebase-Projekt getestet. Bitte nach der Einrichtung einmal alle Abläufe durchspielen.
 
+> Die Firebase-Konfiguration für das Projekt `postdienst-f38a4` liegt bereits in `.env.production` und `.firebaserc`. Der Web-API-Key ist öffentlich vorgesehen; geschützt wird über Anmeldung und die Security Rules. Schritt 1.5 entfällt damit.
+
 ## 1. Firebase-Projekt einrichten
 
 1. [console.firebase.google.com](https://console.firebase.google.com) → **Projekt hinzufügen**.
@@ -36,8 +38,7 @@ Firebase-Dienste: Authentication (E-Mail/Passwort), Firestore, Storage, Hosting.
 ```bash
 git clone https://github.com/Leon0307-lab/Postdienst.git
 cd Postdienst
-cp .env.example .env        # Werte aus Schritt 1.5 eintragen
-cp .firebaserc.example .firebaserc   # Projekt-ID eintragen
+cp .env.production .env     # gleiche Werte für `npm run dev` (Projekt postdienst-f38a4)
 npm install
 npm run dev
 ```
