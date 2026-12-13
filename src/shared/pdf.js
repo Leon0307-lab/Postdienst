@@ -148,6 +148,125 @@ export async function proofPdf(s, delivery, signaturePng, logo) {
   return doc;
 }
 
+// ---------- VDA-Etikett (Aufbau nach dem gezeigten Muster, A5 quer) ----------
+// Packstück-ID: "UN" + Lieferantennummer + 9-stellige laufende Nummer (JJ + 7 Stellen aus der Sendungsnummer)
+export function vdaPackId(s) {
+  const [, year = '0000', n = '0'] = String(s.number || '').split('-');
+  const serial = year.slice(2) + n.padStart(7, '0');
+  const supplier = String(s.vda?.supplierNo || '').replace(/\s+/g, '');
+  return { display: `UN ${supplier} ${serial}`, barcode: `1JUN${supplier}${serial}` };
+}
+
+function fit(doc, text, maxW, pt, minPt = 5) {
+  doc.setFontSize(pt);
+  while (pt > minPt && doc.getTextWidth(text) > maxW) {
+    pt -= 0.5;
+    doc.setFontSize(pt);
+  }
+}
+
+export async function vdaLabelPdf(s) {
+  const v = s.vda || {};
+  const doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' });
+  // Koordinaten stammen aus dem Muster (Pixel) und werden auf 200 x 138 mm skaliert
+  const K = 200 / 1467;
+  const X = (px) => 5 + (px - 195) * K;
+  const Y = (py) => 5 + (py - 372) * K;
+  const W = (px) => px * K;
+  const U = (t) => String(t ?? '').toUpperCase();
+
+  const small = (t, x, y) => doc.setFont('helvetica', 'normal').setFontSize(6).setTextColor(0).text(t, X(x), Y(y));
+  const big = (t, x, y, maxPx, pt, { align = 'left', bold = true } = {}) => {
+    const txt = U(t);
+    if (!txt) return;
+    doc.setFont('helvetica', bold ? 'bold' : 'normal').setTextColor(0);
+    fit(doc, txt, W(maxPx), pt);
+    doc.text(txt, X(x), Y(y), { align });
+  };
+  const line = (x1, y1, x2, y2) => doc.line(X(x1), Y(y1), X(x2), Y(y2));
+
+  // Rahmen und Trennlinien
+  doc.setDrawColor(0).setLineWidth(0.3);
+  doc.rect(X(195), Y(372), W(1467), W(1012));
+  [625, 750, 878, 1131].forEach((y) => line(195, y, 1662, y));
+  line(546, 372, 546, 750);
+  line(1188, 625, 1188, 750);
+  line(1214, 878, 1214, 1131);
+  line(1159, 1131, 1159, 1384);
+
+  // Zeile 1: Versender
+  small('VERSENDER', 204, 388);
+  const sender = [v.senderName || s.sender?.name, s.sender?.company, s.sender?.street, `${s.sender?.zip || ''} ${s.sender?.city || ''}`.trim()];
+  sender.filter(Boolean).slice(0, 4).forEach((t, i) => big(t, 204, 418 + i * 29, 325, 10));
+  doc.setFont('helvetica', 'bold').setFontSize(8).text('ID:', X(204), Y(545));
+  big(v.senderId, 541, 556, 300, 20, { align: 'right' });
+  doc.setFont('helvetica', 'bold').setFontSize(8).text('URSPRUNGSLAND:', X(204), Y(608));
+  big(v.originCountry, 446, 615, 90, 18);
+
+  // Zeile 1: Empfänger, Kennzeichen, 2D-Code
+  small('EMPFÄNGER', 554, 388);
+  const r = s.recipient || {};
+  const recv = [r.name, r.company, r.street, `${r.zip || ''} ${r.city || ''}`.trim(), r.country && r.country !== 'Deutschland' ? r.country : ''];
+  recv.filter(Boolean).slice(0, 4).forEach((t, i) => big(t, 554, 424 + i * 36, 740, 14));
+  small('WERK / ABLADESTELLE / LAGERORT', 554, 553);
+  big(v.plant, 554, 612, 750, 30);
+  if (v.mark) big(v.mark, 1322, 508, 90, 46);
+
+  const pid = vdaPackId(s);
+  const qrData = [
+    `PACKSTUECK=${pid.barcode}`, `SACHNR=${v.partNo}`, `MENGE=${v.qty}`, `NETTO=${v.netKg}`, `BRUTTO=${v.grossKg}`,
+    `LIEFERSCHEIN=${v.deliveryNote}`, `LIEFERANT=${v.supplierNo}`, `SENDUNG=${s.number}`,
+  ].join(';');
+  doc.addImage(await qrDataUrl(qrData, 500), 'PNG', X(1427), Y(394), W(191), W(191));
+
+  // Zeile 2
+  small('LIEFERSCHEINNUMMER', 204, 640);
+  big(v.deliveryNote, 541, 681, 330, 15, { align: 'right' });
+  small('LIEFERANTENNUMMER', 204, 706);
+  big(v.supplierNo, 541, 741, 330, 15, { align: 'right' });
+  small('KUNDENSPEZIFISCHES ROUTING', 554, 640);
+  String(v.routing || '').split('\n').slice(0, 2).forEach((t, i) => big(t, 554, 688 + i * 50, 625, 20));
+  small('ETA', 1194, 638);
+  big(String(v.eta || '').replace('T', '/'), 1256, 656, 400, 15);
+  small('MENGE', 1194, 682);
+  small('(ST)', 1288, 682);
+  big(v.qty, 1194, 745, 215, 30);
+  small('NETTO KG', 1428, 682);
+  big(String(v.netKg ?? '').replace('.', ','), 1544, 738, 140, 16, { align: 'right' });
+  small('BRUTTO  KG', 1560, 682);
+  big(String(v.grossKg ?? '').replace('.', ','), 1648, 738, 95, 16, { align: 'right' });
+
+  // Zeile 3: Sachnummer
+  small('SACHNUMMER', 204, 766);
+  big(v.partName, 554, 780, 1090, 11);
+  big(v.partNo, 478, 862, 1170, 40);
+
+  // Zeile 4: Packstück-ID, Barcode
+  small('PACKSTÜCK-ID', 204, 893);
+  small('(1J)', 362, 893);
+  big(pid.display, 380, 950, 820, 32);
+  doc.addImage(barcodeDataUrl(pid.barcode), 'PNG', X(346), Y(968), W(707), W(144));
+  small('PACKMITTELTYP', 1223, 893);
+  big(v.packType, 1223, 940, 195, 22);
+  small('VERSANDDATUM', 1428, 893);
+  big(s.shipDate ? `S ${s.shipDate}` : '', 1440, 940, 210, 18);
+  small('CHARGENNUMMER', 1223, 968);
+  big(v.batch, 1223, 1017, 420, 19);
+  if (v.innerPacks !== '' && v.innerPacks != null) {
+    doc.setFont('helvetica', 'normal').setFontSize(6).text('ANZAHL INNERE PACKMITTEL', X(1652), Y(1046), { align: 'right' });
+    big(v.innerPacks, 1652, 1097, 200, 24, { align: 'right' });
+  }
+
+  // Zeile 5: lieferantenspezifische Daten (mit Sendungsnummer als QR) und Kundendaten
+  small('LIEFERANTENSPEZIFISCHE DATEN', 204, 1147);
+  doc.addImage(await qrDataUrl(s.number, 300), 'PNG', X(232), Y(1180), W(110), W(110));
+  doc.setFont('helvetica', 'bold').setFontSize(7).text(U(s.number), X(232), Y(1310));
+  doc.setFont('helvetica', 'bold').setFontSize(11);
+  doc.splitTextToSize(U(v.supplierData), W(690)).slice(0, 6).forEach((t, i) => doc.text(t, X(445), Y(1172 + i * 38)));
+  [v.c1, v.c2, v.c3, v.c4, v.c5].forEach((t, i) => big(t, 1165, 1175 + i * 46, 485, 16));
+  return doc;
+}
+
 export const pdfBlob = (doc) => doc.output('blob');
 export const saveBlob = (blob, name) => {
   const a = document.createElement('a');

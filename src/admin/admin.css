@@ -30,3 +30,6 @@ tr.click { cursor: pointer; } tr.click:hover td { background: #f6f8fb; }
   .side .brand, .side .who { width: 100%; }
   .main { padding: 16px; } .two { grid-template-columns: 1fr; }
 }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 14px; }
+textarea { resize: vertical; }

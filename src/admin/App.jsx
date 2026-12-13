@@ -5,10 +5,18 @@ import {
   DEFAULT_LOGO, STATUSES, createShipment, fmtDate, loadLogoDataUrl, setStatus,
   watchShipment, watchShipments,
 } from '../shared/shipments.js';
-import { labelPdf, packlistPdf, proofPdf, pdfBlob, saveBlob } from '../shared/pdf.js';
+import { labelPdf, packlistPdf, proofPdf, vdaLabelPdf, vdaPackId, pdfBlob, saveBlob } from '../shared/pdf.js';
 import { barcodeDataUrl, qrDataUrl } from '../shared/codes.js';
 
 const emptyAddr = { name: '', company: '', street: '', zip: '', city: '', country: 'Deutschland' };
+const emptyVda = {
+  senderId: '', originCountry: 'DE', plant: '', deliveryNote: '', supplierNo: '', routing: '', eta: '',
+  partNo: '', partName: '', qty: '', netKg: '', grossKg: '', packType: '', batch: '', innerPacks: '',
+  mark: '', supplierData: '', c1: '', c2: '', c3: '', c4: '', c5: '',
+};
+const loadVdaDefaults = () => {
+  try { return { ...emptyVda, ...JSON.parse(localStorage.getItem('pd_vda_defaults')) }; } catch { return emptyVda; }
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const useOnline = () => {
   const [on, set] = useState(navigator.onLine);
@@ -173,9 +181,16 @@ function NewShipment({ actor, done }) {
   const [items, setItems] = useState([{ name: '', articleNo: '', qty: 1, description: '' }]);
   const [weightKg, setWeight] = useState('');
   const [dims, setDims] = useState({ l: '', w: '', h: '' });
+  const [vda, setVda] = useState(loadVdaDefaults);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const vf = (k, label, extra = {}) => (
+    <div key={k}>
+      <label>{label}</label>
+      <input value={vda[k]} onChange={(e) => setVda({ ...vda, [k]: e.target.value })} {...extra} />
+    </div>
+  );
   const setItem = (i, k, v) => setItems(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
 
   const submit = async (e) => {
@@ -192,10 +207,33 @@ function NewShipment({ actor, done }) {
       data.items = valid.map((i) => ({ ...i, qty: Number(i.qty) }));
       data.weightKg = Number(weightKg);
       data.dims = { l: Number(dims.l), w: Number(dims.w), h: Number(dims.h) };
+      // VDA-Etikett: leere Felder werden aus dem Paketinhalt vorbelegt
+      const first = valid[0];
+      const v = {
+        ...vda,
+        senderName: '',
+        partNo: vda.partNo.trim() || first.articleNo?.trim() || '',
+        partName: vda.partName.trim() || first.name.trim(),
+        qty: Number(vda.qty) > 0 ? Number(vda.qty) : valid.reduce((a, i) => a + i.qty, 0),
+        grossKg: vda.grossKg !== '' ? Number(String(vda.grossKg).replace(',', '.')) : data.weightKg,
+        netKg: Number(String(vda.netKg).replace(',', '.')),
+        innerPacks: vda.innerPacks === '' ? '' : Number(vda.innerPacks),
+      };
+      const missing = [
+        ['Lieferscheinnummer', v.deliveryNote.trim()], ['Lieferantennummer', v.supplierNo.trim()],
+        ['Werk / Abladestelle / Lagerort', v.plant.trim()], ['Packmitteltyp', v.packType.trim()],
+        ['Sachnummer (oder Artikelnummer der 1. Position)', v.partNo],
+      ].filter(([, val]) => !val).map(([n]) => n);
+      if (missing.length) return setErr('VDA-Etikett, Pflichtangaben fehlen: ' + missing.join(', ') + '.');
+      if (!(v.netKg > 0)) return setErr('VDA-Etikett: Nettogewicht (kg) ist Pflicht.');
+      if (v.netKg > v.grossKg) return setErr('VDA-Etikett: Netto darf nicht größer als Brutto sein.');
+      if (!/^\d{1,9}$/.test(v.supplierNo.trim())) return setErr('VDA-Etikett: Lieferantennummer nur Ziffern (max. 9).');
+      data.vda = { ...v, deliveryNote: v.deliveryNote.trim(), supplierNo: v.supplierNo.trim(), plant: v.plant.trim(), packType: v.packType.trim() };
     }
     setBusy(true);
     try {
       localStorage.setItem('pd_sender', JSON.stringify(sender));
+      localStorage.setItem('pd_vda_defaults', JSON.stringify({ senderId: vda.senderId, originCountry: vda.originCountry, supplierNo: vda.supplierNo }));
       const { id } = await createShipment(data, actor);
       done(id);
     } catch (ex) {
@@ -246,6 +284,36 @@ function NewShipment({ actor, done }) {
           </div>
         </div>
       )}
+      {type === 'paket' && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h3>VDA-Etikett</h3>
+          <p className="muted">Felder mit * sind Pflicht. Leere Felder Sachnummer, Bezeichnung, Menge und Brutto werden aus dem Paketinhalt übernommen. Die Packstück-ID wird automatisch aus Lieferantennummer und Sendungsnummer gebildet.</p>
+          <div className="fields">
+            {vf('senderId', 'Versender-ID')}
+            {vf('originCountry', 'Ursprungsland')}
+            {vf('supplierNo', 'Lieferantennummer *', { inputMode: 'numeric', maxLength: 9 })}
+            {vf('deliveryNote', 'Lieferscheinnummer *')}
+            {vf('plant', 'Werk / Abladestelle / Lagerort *')}
+            {vf('mark', 'Kennzeichen (z. B. M)', { maxLength: 2 })}
+            {vf('partNo', 'Sachnummer', { placeholder: items[0]?.articleNo || 'aus 1. Position' })}
+            {vf('partName', 'Bezeichnung', { placeholder: items[0]?.name || 'aus 1. Position' })}
+            {vf('qty', 'Menge (ST)', { type: 'number', min: '1', placeholder: String(items.reduce((a, i) => a + (Number(i.qty) || 0), 0) || '') })}
+            {vf('netKg', 'Netto kg *', { inputMode: 'decimal' })}
+            {vf('grossKg', 'Brutto kg', { inputMode: 'decimal', placeholder: weightKg || 'aus Gesamtgewicht' })}
+            {vf('packType', 'Packmitteltyp *')}
+            {vf('batch', 'Chargennummer')}
+            {vf('innerPacks', 'Anzahl innere Packmittel', { type: 'number', min: '0' })}
+            {vf('eta', 'ETA (Ankunft)', { type: 'datetime-local' })}
+          </div>
+          <label>Kundenspezifisches Routing (max. 2 Zeilen)</label>
+          <textarea rows="2" value={vda.routing} onChange={(e) => setVda({ ...vda, routing: e.target.value })} />
+          <label>Lieferantenspezifische Daten</label>
+          <textarea rows="2" value={vda.supplierData} onChange={(e) => setVda({ ...vda, supplierData: e.target.value })} />
+          <div className="fields">
+            {['c1', 'c2', 'c3', 'c4', 'c5'].map((k, i) => vf(k, `Kundendaten Zeile ${i + 1}`))}
+          </div>
+        </div>
+      )}
       {err && <div className="alert">{err}</div>}
       <button className="btn primary" style={{ marginTop: 16 }} disabled={busy}>
         {busy ? 'Wird erstellt…' : type === 'paket' ? 'Paket anlegen' : 'Brief anlegen'}
@@ -275,6 +343,7 @@ function Details({ id, actor, onBack }) {
     try {
       const logo = await loadLogoDataUrl();
       if (kind === 'label') saveBlob(pdfBlob(await labelPdf(s, logo)), `Etikett-${s.number}.pdf`);
+      if (kind === 'vda') saveBlob(pdfBlob(await vdaLabelPdf(s)), `VDA-Etikett-${s.number}.pdf`);
       if (kind === 'pack') saveBlob(pdfBlob(await packlistPdf(s, logo)), `Packliste-${s.number}.pdf`);
       if (kind === 'proof') saveBlob(pdfBlob(await proofPdf(s, s.delivery, s.signaturePng, logo)), `Zustellnachweis-${s.number}.pdf`);
     } catch (e) { setErr('Dokument konnte nicht erzeugt werden: ' + (e.code || e.message)); }
@@ -310,6 +379,7 @@ function Details({ id, actor, onBack }) {
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn" disabled={busy} onClick={() => download('label')}>Etikett (PDF)</button>
           {s.type === 'paket' && <button className="btn" disabled={busy} onClick={() => download('pack')}>Packliste (PDF)</button>}
+          {s.vda && <button className="btn" disabled={busy} onClick={() => download('vda')}>VDA-Etikett (PDF)</button>}
           {s.signaturePng && s.delivery && <button className="btn primary" disabled={busy} onClick={() => download('proof')}>Zustellnachweis (PDF)</button>}
         </div>
       </div>
@@ -321,6 +391,21 @@ function Details({ id, actor, onBack }) {
             <tbody>{(s.items || []).map((i, k) => <tr key={k}><td>{i.name}</td><td>{i.articleNo || '–'}</td><td>{i.qty}</td><td>{i.description}</td></tr>)}</tbody>
           </table>
           <p className="muted">Gewicht {s.weightKg} kg · Maße {s.dims?.l}×{s.dims?.w}×{s.dims?.h} cm</p>
+        </div>
+      )}
+      {s.vda && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h3>VDA-Daten</h3>
+          <p className="muted">Packstück-ID: <b>{vdaPackId(s).display}</b></p>
+          <table>
+            <tbody>
+              {[
+                ['Lieferschein', s.vda.deliveryNote], ['Lieferantennummer', s.vda.supplierNo], ['Werk / Abladestelle / Lagerort', s.vda.plant],
+                ['Sachnummer', `${s.vda.partNo} ${s.vda.partName}`], ['Menge', s.vda.qty], ['Netto / Brutto kg', `${s.vda.netKg} / ${s.vda.grossKg}`],
+                ['Packmitteltyp', s.vda.packType], ['Charge', s.vda.batch || '–'], ['ETA', s.vda.eta ? s.vda.eta.replace('T', ' ') : '–'],
+              ].map(([k, v]) => <tr key={k}><td className="muted">{k}</td><td>{v}</td></tr>)}
+            </tbody>
+          </table>
         </div>
       )}
       {s.delivery && (

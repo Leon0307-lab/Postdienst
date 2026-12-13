@@ -11,7 +11,8 @@ Firebase-Dienste: Authentication (E-Mail/Passwort), Firestore, Hosting. **Storag
 
 ## Wichtige Hinweise vorab
 
-- **VDA-994:** Die Packliste enthält alle geforderten Angaben (Artikel, Menge, Beschreibung, Gewicht, Maße, Absender, Empfänger). Ob das Layout dem tatsächlichen VDA-Standard entspricht, wurde **nicht geprüft**; die Vorlage wurde nicht vorgelegt und es wird keine Konformität behauptet. Das Layout steht in `src/shared/pdf.js` (`packlistPdf`) und lässt sich dort an die Original-Vorlage anpassen.
+- **VDA-Etikett (VDA 4994):** Zusätzlich zu Etikett und Packliste wird für jedes Paket ein VDA-Etikett (A5 quer) nach dem vorgelegten Muster erzeugt (Download in den Sendungsdetails). Aufbau, Felder und Packstück-ID (`UN` + Lieferantennummer + 9-stellige Nummer, Barcode Code 128 mit Kennung `1J`) sind dem Muster nachempfunden; die 2D-Codes sind QR-Codes mit Klartext-Inhalt und **nicht** der DataMatrix-Code nach Norm. Eine Konformität wird nicht behauptet; gegen die offizielle VDA-4994-Vorgabe oder eine Kundenfreigabe prüfen.
+- **Packliste (früherer Hinweis zu VDA-994):** Die Packliste enthält alle geforderten Angaben (Artikel, Menge, Beschreibung, Gewicht, Maße, Absender, Empfänger). Ob das Layout dem tatsächlichen VDA-Standard entspricht, wurde **nicht geprüft**; die Vorlage wurde nicht vorgelegt und es wird keine Konformität behauptet. Das Layout steht in `src/shared/pdf.js` (`packlistPdf`) und lässt sich dort an die Original-Vorlage anpassen.
 - Der Code wurde nur syntaktisch geprüft, aber noch **nicht** mit `npm run build` und echtem Firebase-Projekt getestet. Bitte nach der Einrichtung einmal alle Abläufe durchspielen.
 
 > Die Firebase-Konfiguration für das Projekt `postdienst-f38a4` liegt bereits in `.env.production` und `.firebaserc`. Der Web-API-Key ist öffentlich vorgesehen; geschützt wird über Anmeldung und die Security Rules. Schritt 1.5 entfällt damit.
