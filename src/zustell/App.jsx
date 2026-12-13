@@ -47,7 +47,9 @@ function Find({ onFound }) {
   const [scan, setScan] = useState(false);
 
   const load = async (val) => {
-    const n = (val ?? nr).trim();
+    const raw = (val ?? nr).trim();
+    const n = raw.match(/PD-\d{4}-\d{6}/i)?.[0] || raw;
+    setNr(n);
     if (!n) return;
     setBusy(true); setErr('');
     try {
@@ -76,32 +78,53 @@ function Find({ onFound }) {
   );
 }
 
-// QR-Scan über die BarcodeDetector-API (Chrome/Android, Safari neuere Versionen); sonst manuelle Eingabe
+// QR-Scan: native BarcodeDetector-API (Chrome/Android), sonst jsQR als Ersatz (iPhone/iPad-Safari)
 function Scanner({ onCode, onFail }) {
   const video = useRef();
   useEffect(() => {
     let stop = false, stream, timer;
     (async () => {
-      if (!('BarcodeDetector' in window)) return onFail('QR-Scan wird von diesem Browser nicht unterstützt. Bitte Nummer eingeben.');
+      if (!navigator.mediaDevices?.getUserMedia) return onFail('Kamera wird von diesem Browser nicht unterstützt. Bitte Nummer eingeben.');
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        video.current.srcObject = stream;
-        await video.current.play();
-        const det = new window.BarcodeDetector({ formats: ['qr_code', 'code_128'] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch {
+        return onFail('Kamerazugriff verweigert. In den Safari-Einstellungen für diese Seite die Kamera erlauben oder Nummer eingeben.');
+      }
+      try {
+        const v = video.current;
+        v.srcObject = stream;
+        v.setAttribute('playsinline', 'true');
+        await v.play();
+        const native = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code', 'code_128'] }) : null;
+        const jsQR = native ? null : (await import('jsqr')).default;
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const tick = async () => {
           if (stop) return;
           try {
-            const r = await det.detect(video.current);
-            if (r[0]?.rawValue) return onCode(r[0].rawValue);
+            if (native) {
+              const r = await native.detect(v);
+              if (r[0]?.rawValue) return onCode(r[0].rawValue);
+            } else if (v.videoWidth) {
+              const w = Math.min(640, v.videoWidth);
+              canvas.width = w;
+              canvas.height = Math.round((v.videoHeight * w) / v.videoWidth);
+              ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+              if (r?.data) return onCode(r.data);
+            }
           } catch { /* nächster Versuch */ }
-          timer = setTimeout(tick, 300);
+          timer = setTimeout(tick, 250);
         };
         tick();
-      } catch { onFail('Kamerazugriff nicht möglich. Bitte Nummer eingeben.'); }
+      } catch {
+        onFail('Scanner konnte nicht gestartet werden. Bitte Nummer eingeben.');
+      }
     })();
     return () => { stop = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
   }, []);
-  return <div className="card scan"><video ref={video} playsInline muted /></div>;
+  return <div className="card scan"><video ref={video} playsInline muted /><p className="muted">QR-Code vor die Kamera halten. Der Strich-Barcode wird nicht gelesen, nur der QR-Code.</p></div>;
 }
 
 function Info({ s, actor, onBack, onSign, onUpdate }) {
