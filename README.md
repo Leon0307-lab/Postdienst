@@ -5,7 +5,7 @@ Internes Post- und Logistiksystem mit zwei getrennten Oberflächen auf Basis von
 | Portal | Adresse | Zweck |
 |---|---|---|
 | Verwaltungsportal (Desktop) | `/admin/` | Sendungen anlegen, suchen, Status ändern, Dokumente laden, Logo hochladen |
-| Zustellportal (Diensthandy) | `/zustellung/` | Sendung per Nummer oder QR laden, Empfang mit Unterschrift bestätigen |
+| Zustellportal (Diensthandy) | `/zustellung/` | Schicht, Pausen, Fahrzeug/km, Zustellen mit Unterschrift, Tagesliste, Vorfälle, Statistik |
 
 Firebase-Dienste: Authentication (E-Mail/Passwort), Firestore, Hosting. **Storage wird nicht benötigt**, der kostenlose Spark-Tarif reicht.
 
@@ -102,3 +102,18 @@ firestore.rules, firebase.json
 ## Bewusst nicht enthalten
 
 Keine Lager-, Touren- oder Inventarverwaltung und keine Statistiken.
+
+## Zustellportal (Diensthandy)
+
+Dunkles Design mit Navigation unten: **Schicht**, **Zustellen**, **Liste**, **Meldung**, **Statistik**.
+
+- **Schicht:** Start mit Auswahl „Mit Fahrzeug“ (Fahrzeug/Kennzeichen und Kilometerstand) oder „Zu Fuß“. Laufende Arbeitszeit, Pause starten/beenden, Schicht beenden (Kilometerstand Ende, Notiz). Zustellen ist nur bei laufender Schicht ohne Pause möglich.
+- **Schichtbericht (PDF):** Arbeitszeit, Pausen, Fahrzeug/km, alle Ereignisse; auf dem Handy bei beendeten Schichten und in der Verwaltung abrufbar.
+- **Liste:** offene Sendungen (Status Versandbereit, Unterwegs, Fehlversuch) mit Suche; Antippen öffnet die Sendung. Darunter die heute erledigten.
+- **Meldung:** Schaden, Empfänger nicht angetroffen, Adresse falsch, Zugang nicht möglich, Fahrzeugproblem, Sonstiges. Fotos sind ohne Storage nicht möglich.
+- **Statistik:** zugestellt/fehlgeschlagen, Quote, Arbeitszeit, Pausen, Ø Zeit je Zustellung, Kilometer, Zustellungen pro Stunde.
+- **Verwaltung → „Zusteller“:** wer ist im Dienst oder in Pause (live), Vorfälle (offen/erledigt) und die letzten 60 Schichten mit Bericht.
+
+Alle Sendungen sind für alle Zusteller sichtbar; eine Zuweisung pro Zusteller gibt es nicht.
+
+**Wichtig nach dem Update:** `firestore.rules` enthält neue Sammlungen (`shifts`, `incidents`). Den Inhalt der Datei in der Firebase Console unter Firestore → Regeln einfügen und **Veröffentlichen**, sonst funktionieren Schichten und Meldungen nicht.

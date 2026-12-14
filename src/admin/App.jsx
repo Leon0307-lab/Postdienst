@@ -7,6 +7,7 @@ import {
 } from '../shared/shipments.js';
 import { labelPdf, packlistPdf, proofPdf, vdaLabelPdf, vdaPackId, pdfBlob, saveBlob } from '../shared/pdf.js';
 import { barcodeDataUrl, qrDataUrl } from '../shared/codes.js';
+import Crew from './Crew.jsx';
 
 const emptyAddr = { name: '', company: '', street: '', zip: '', city: '', country: 'Deutschland' };
 const emptyVda = {
@@ -56,7 +57,7 @@ export default function App() {
 
   const actor = { uid: auth.user.uid, name: auth.name };
   const go = (p) => { setPage(p); setOpenId(null); };
-  const nav = [['dashboard', 'Dashboard'], ['new', 'Neue Sendung'], ['list', 'Alle Sendungen']];
+  const nav = [['dashboard', 'Dashboard'], ['new', 'Neue Sendung'], ['list', 'Alle Sendungen'], ['crew', 'Zusteller']];
 
   return (
     <>
@@ -77,6 +78,8 @@ export default function App() {
             <Dashboard shipments={shipments} open={setOpenId} />
           ) : page === 'new' ? (
             <NewShipment actor={actor} done={(id) => { setPage('list'); setOpenId(id); }} />
+          ) : page === 'crew' ? (
+            <Crew />
           ) : (
             <List shipments={shipments} open={setOpenId} />
           )}

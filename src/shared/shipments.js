@@ -46,6 +46,11 @@ export function watchShipments(cb, onErr) {
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
 }
 
+export function watchOpenShipments(cb, onErr) {
+  const q = query(collection(db, 'shipments'), where('status', 'in', ['Versandbereit', 'Unterwegs', 'Zustellung fehlgeschlagen']));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
+}
+
 export function watchShipment(id, cb, onErr) {
   return onSnapshot(doc(db, 'shipments', id), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null), onErr);
 }

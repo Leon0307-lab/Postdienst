@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { barcodeDataUrl, qrDataUrl } from './codes.js';
+import { breakMs, dmy, dur, hm, shiftStats, toMs, workMs } from './shiftmath.js';
 
 const addr = (a = {}) =>
   [a.name, a.company, a.street, `${a.zip || ''} ${a.city || ''}`.trim(), a.country].filter(Boolean);
@@ -264,6 +265,73 @@ export async function vdaLabelPdf(s) {
   doc.setFont('helvetica', 'bold').setFontSize(11);
   doc.splitTextToSize(U(v.supplierData), W(690)).slice(0, 6).forEach((t, i) => doc.text(t, X(445), Y(1172 + i * 38)));
   [v.c1, v.c2, v.c3, v.c4, v.c5].forEach((t, i) => big(t, 1165, 1175 + i * 46, 485, 16));
+  return doc;
+}
+
+// ---------- Schichtbericht ----------
+export async function shiftReportPdf(sh, logo) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const st = shiftStats(sh);
+  logoImg(doc, logo, 15, 12, 40, 16);
+  doc.setFont('helvetica', 'bold').setFontSize(22).setTextColor(30, 58, 95).text('Schichtbericht', 195, 22, { align: 'right' });
+  doc.setDrawColor(30, 58, 95).setLineWidth(0.6).line(15, 36, 195, 36);
+  doc.setTextColor(0);
+
+  const rows = [
+    ['Zusteller', sh.name], ['Datum', dmy(sh.startedAt)],
+    ['Beginn / Ende', `${hm(sh.startedAt)} / ${sh.endedAt ? hm(sh.endedAt) : 'läuft'}`],
+    ['Arbeitszeit (netto)', dur(workMs(sh))], ['Pausen gesamt', dur(breakMs(sh))],
+    ['Unterwegs mit', sh.mode === 'fahrzeug' ? `Fahrzeug ${sh.vehicle}` : 'Zu Fuß'],
+  ];
+  if (sh.mode === 'fahrzeug') rows.push(['Kilometer', sh.kmEnd != null ? `${sh.kmStart} bis ${sh.kmEnd} (${sh.kmEnd - sh.kmStart} km)` : `Start ${sh.kmStart}`]);
+  rows.push(['Zugestellt / fehlgeschlagen', `${st.delivered} / ${st.failed}${st.quote != null ? ` (Quote ${st.quote} %)` : ''}`]);
+  rows.push(['Vorfallmeldungen', String(st.incidents)]);
+  if (sh.note) rows.push(['Notiz', sh.note]);
+  let y = 46;
+  rows.forEach(([k, v]) => {
+    doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(110).text(k.toUpperCase(), 15, y);
+    const lines = doc.splitTextToSize(String(v), 125);
+    doc.setFont('helvetica', 'normal').setFontSize(10.5).setTextColor(0).text(lines, 70, y);
+    y += Math.max(7, lines.length * 5 + 2);
+  });
+
+  if ((sh.breaks || []).length) {
+    y += 4;
+    doc.setFont('helvetica', 'bold').setFontSize(11).text('Pausen', 15, y); y += 6;
+    doc.setFont('helvetica', 'normal').setFontSize(10);
+    sh.breaks.forEach((b, i) => {
+      doc.text(`${i + 1}. ${hm(b.start)} bis ${b.end ? hm(b.end) : 'offen'}  (${dur((b.end ? toMs(b.end) : Date.now()) - toMs(b.start))})`, 20, y);
+      y += 5.5;
+    });
+  }
+
+  y += 6;
+  const ev = [...(sh.events || [])].sort((a, b) => toMs(a.at) - toMs(b.at));
+  const head = () => {
+    doc.setFont('helvetica', 'bold').setFontSize(9).setFillColor(30, 58, 95).setTextColor(255);
+    doc.rect(15, y, 180, 7, 'F');
+    doc.text('Zeit', 17, y + 5); doc.text('Ereignis', 35, y + 5); doc.text('Sendung', 80, y + 5); doc.text('Details', 125, y + 5);
+    doc.setTextColor(0).setFont('helvetica', 'normal'); y += 7;
+  };
+  doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(0).text('Ereignisse', 15, y); y += 5;
+  if (!ev.length) {
+    doc.setFont('helvetica', 'normal').setFontSize(10).text('Keine Ereignisse in dieser Schicht.', 15, y + 5);
+  } else {
+    head();
+    const label = { zugestellt: 'Zugestellt', fehlgeschlagen: 'Fehlgeschlagen', vorfall: 'Vorfall' };
+    ev.forEach((e) => {
+      if (y > 275) { doc.addPage(); y = 20; head(); }
+      doc.setFontSize(9.5);
+      doc.text(hm(e.at), 17, y + 5);
+      doc.text(label[e.type] || e.type, 35, y + 5);
+      doc.text(e.number || '–', 80, y + 5);
+      doc.text(doc.splitTextToSize(e.receiver || '', 68)[0] || '', 125, y + 5);
+      doc.setDrawColor(210).setLineWidth(0.2).line(15, y + 7, 195, y + 7);
+      y += 7;
+    });
+  }
+  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(120)
+    .text(`Erstellt am ${new Date().toLocaleString('de-DE')}`, 15, 289);
   return doc;
 }
 
